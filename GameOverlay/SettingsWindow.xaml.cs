@@ -118,7 +118,35 @@ namespace GameOverlay
         // Gravação do atalho: clique no botão e aperte a combinação
         bool recording;
 
-        void ShowHotkey() => HotkeyBox.Content = recording ? "Aperte as teclas..." : string.IsNullOrEmpty(draft?.Hotkey) ? "Nenhum" : draft.Hotkey;
+        void ShowHotkey(string message = null)
+        {
+            bool has = !string.IsNullOrEmpty(draft?.Hotkey);
+            HotkeyBox.SetResourceReference(BorderBrushProperty, recording ? "Accent" : "CtrlStroke");
+            HotkeyBox.BorderThickness = new Thickness(recording ? 2 : 1);
+            HotkeyClearButton.Visibility = has && !recording ? Visibility.Visible : Visibility.Hidden;
+            if (recording || !has)
+            {
+                var hint = new TextBlock { Text = message ?? (recording ? "Aperte a combinação..." : "Sem atalho"), Margin = new Thickness(6, 0, 0, 0) };
+                hint.SetResourceReference(TextBlock.ForegroundProperty, recording && message == null ? "Accent" : "TextSec");
+                HotkeyBox.Content = hint;
+                return;
+            }
+            // uma "tecla" para cada parte: Ctrl, Alt, O
+            var keys = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var part in draft.Hotkey.Split('+'))
+            {
+                var cap = new Border
+                {
+                    CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1, 1, 1, 2),
+                    Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0), MinWidth = 26,
+                    Child = new TextBlock { Text = part, FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
+                };
+                cap.SetResourceReference(Border.BackgroundProperty, "Keycap");
+                cap.SetResourceReference(Border.BorderBrushProperty, "KeycapStroke");
+                keys.Children.Add(cap);
+            }
+            HotkeyBox.Content = keys;
+        }
 
         void HotkeyClick(object sender, RoutedEventArgs e)
         {
@@ -147,7 +175,7 @@ namespace GameOverlay
                 or System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift
                 or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin) return; // espera a tecla principal
             var text = GlobalHotkey.FromKeys(key, System.Windows.Input.Keyboard.Modifiers);
-            if (text == null) { HotkeyBox.Content = "Use Ctrl, Alt ou Shift junto"; return; }
+            if (text == null) { ShowHotkey("Use Ctrl, Alt, Shift ou Win junto"); return; }
             draft.Hotkey = text;
             StopRecording();
             UpdateStatus();
@@ -240,6 +268,8 @@ namespace GameOverlay
             Set("Footer", dark ? "#26000000" : "#80FFFFFF");
             Set("ThumbBg", dark ? "#454545" : "#FFFFFF");
             Set("Flyout", dark ? "#2C2C2C" : "#F9F9F9");
+            Set("Keycap", dark ? "#1FFFFFFF" : "#FFFFFF");
+            Set("KeycapStroke", dark ? "#2EFFFFFF" : "#38000000");
             Foreground = (Brush)Resources["Text"]; // a DynamicResource on the window's own Foreground never picked these up
         }
 

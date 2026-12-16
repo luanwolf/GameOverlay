@@ -249,6 +249,66 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Campo de atalho: teclas desenhadas como teclas de teclado, lápis para editar -->
+        <Style x:Key="HotkeyField" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Background" Value="{DynamicResource Ctrl}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CtrlStroke}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="MinWidth" Value="200"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="6,0,10,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                <TextBlock Grid.Column="1" Text="&#xE70F;" FontFamily="{StaticResource Icons}" FontSize="12" Margin="12,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextSec}"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource CtrlHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextSec}"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="Transparent" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource CtrlHover}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -658,12 +718,12 @@
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OverlayEnabled}"/>
                     </local:Card>
                     <local:Card Icon="&#xE765;" Title="Atalho para mostrar ou esconder"
-                                Description="Funciona em qualquer lugar, até dentro do jogo. Apertar de novo volta ao automático">
+                                Description="Funciona até dentro do jogo. Apertar de novo volta ao automático. Padrão: Ctrl + Alt + O">
                         <StackPanel Orientation="Horizontal">
-                            <Button x:Name="HotkeyBox" MinWidth="170" Click="HotkeyClick" ToolTip="Clique e aperte a combinação de teclas"
-                                    AutomationProperties.Name="Atalho"/>
-                            <Button Content="&#xE711;" FontFamily="{StaticResource Icons}" FontSize="11" Width="34" MinWidth="34" Margin="6,0,0,0"
-                                    Click="HotkeyClear" ToolTip="Sem atalho" AutomationProperties.Name="Remover atalho"/>
+                            <Button x:Name="HotkeyClearButton" Style="{StaticResource IconButton}" Content="&#xE711;" Margin="0,0,6,0"
+                                    Click="HotkeyClear" ToolTip="Remover atalho" AutomationProperties.Name="Remover atalho"/>
+                            <Button x:Name="HotkeyBox" Style="{StaticResource HotkeyField}" Click="HotkeyClick"
+                                    ToolTip="Clique e aperte a nova combinação. Esc cancela" AutomationProperties.Name="Atalho"/>
                         </StackPanel>
                     </local:Card>
                     <local:Card Icon="&#xE7FC;" Title="Só durante jogos" Description="Fora dos jogos o overlay fica escondido">
