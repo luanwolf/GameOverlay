@@ -81,7 +81,7 @@ Cada item e cada gráfico liga e desliga separado. Temperatura a partir de 85 °
 - **Listas:** na página Jogos dá para forçar um jogo que ele não reconhece e ignorar programas. Navegadores, players de
   vídeo e o ShareX já vêm ignorados, assim o overlay não aparece em vídeo nem nos seus prints.
 - **Atalho de teclado:** `Ctrl+Alt+O` mostra ou esconde o overlay na hora, até dentro do jogo e fora dele. Apertar de novo
-  volta ao automático. Dá para trocar a combinação ou desligar em Comportamento.
+  volta ao automático. Dá para trocar a combinação ou desligar em Comportamento; o atalho novo vale na hora.
 - **Pela bandeja:** _Mostrar overlay_, no ícone perto do relógio, liga e desliga sem abrir as configurações.
 - **Aplicar:** as mudanças só valem quando você clica em _Aplicar_, e aí entram na hora.
 
@@ -92,7 +92,8 @@ Cada item e cada gráfico liga e desliga separado. Temperatura a partir de 85 °
 - **QPS mostra `--`:** o jogo ainda não desenhou nenhum quadro, ou ele usa Vulkan/OpenGL por um caminho que o Windows não
   avisa. Nesses o QPS usa um contador reserva, menos testado que o do DirectX.
 - **Temperatura da CPU não aparece:** precisa do app aberto como administrador. Algumas placas-mãe não expõem o sensor.
-- **Iniciar com o Windows:** usa o Agendador de Tarefas, que abre o app já como administrador, sem o aviso do UAC a cada login.
+- **Iniciar com o Windows:** aparece em _Aplicativos de inicialização_ do Gerenciador de Tarefas, como os outros apps, e dá para
+  desligar por lá. Ao entrar no Windows ele sobe como administrador por uma tarefa do Agendador, sem o aviso do UAC.
 - **O atalho não funciona:** outro programa pode já usar a mesma combinação. As configurações avisam quando isso acontece; escolha outra.
 - **Um programa vira "jogo" sem ser:** coloque o `.exe` dele em _Nunca tratar como jogo_, na página Jogos.
 
@@ -151,7 +152,7 @@ GameOverlay/
   Sensors.cs           # CPU, GPU e VRAM pelo LibreHardwareMonitor; RAM e bateria pelo Windows
   GameDetector.cs      # decide se o programa da frente é um jogo
   Settings.cs          # configurações em %APPDATA%\GameOverlay\settings.json
-  Autostart.cs         # início com o Windows pelo Agendador de Tarefas, já como administrador
+  Autostart.cs         # início com o Windows: chave Run (Gerenciador de Tarefas) + tarefa que abre como administrador sem UAC
   GlobalHotkey.cs      # atalho de teclado global (RegisterHotKey) para mostrar ou esconder
   Installer.cs         # instalação por usuário, atalho e entrada em Aplicativos instalados
   Updater.cs           # atualização automática pela última release do GitHub (confere o SHA-256 e troca o exe)

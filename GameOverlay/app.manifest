@@ -4,8 +4,9 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Admin: needed for CPU temperatures (LibreHardwareMonitor) and the ETW session that counts FPS -->
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <!-- asInvoker: o Windows só abre pela chave Run (Aplicativos de inicialização) um exe que não exige admin.
+             O próprio app pede administrador ao abrir (App.OnStartup), que precisa para as temperaturas e o QPS (ETW). -->
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>

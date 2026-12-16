@@ -4,26 +4,35 @@ using System.IO;
 using System.Security;
 using System.Security.Principal;
 using System.Text;
+using Microsoft.Win32;
 
 namespace GameOverlay
 {
     /// <summary>
-    /// Starts with Windows via a Task Scheduler logon task: the Run registry key cannot start an admin app without a UAC prompt.
-    /// XML is used because schtasks' defaults would block start on battery and kill the app after 72 h.
+    /// Início com o Windows em duas partes:
+    /// - entrada em HKCU\...\Run, a mesma dos outros apps: é o que aparece (e se desliga) em Aplicativos de inicialização do
+    ///   Gerenciador de Tarefas. Ela abre o exe sem administrador, só para chamar a tarefa abaixo;
+    /// - tarefa do Agendador sem gatilho, que abre o exe já como administrador sem o aviso do UAC.
+    /// O XML evita os padrões do schtasks, que bloqueiam na bateria e matam o app depois de 72 h.
     /// </summary>
     static class Autostart
     {
         const string TaskName = "GameOverlay";
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static void Set(bool on)
         {
             try
             {
+                using (var run = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (on) run.SetValue("GameOverlay", $"\"{Environment.ProcessPath}\" --tray");
+                    else run.DeleteValue("GameOverlay", false);
+                }
                 if (!on) { Run($"/delete /tn {TaskName} /f"); return; }
                 var user = SecurityElement.Escape(WindowsIdentity.GetCurrent().Name);
                 var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
 <Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id=""Author""><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
   <Settings>
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
@@ -42,7 +51,13 @@ namespace GameOverlay
             catch (Exception ex) { App.Log("autostart", ex); }
         }
 
-        static void Run(string args) =>
-            Process.Start(new ProcessStartInfo("schtasks.exe", args) { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(5000);
+        /// <summary>Abre o app como administrador pela tarefa. False se a tarefa não existe ou não rodou.</summary>
+        public static bool RunTask() => Run($"/run /tn {TaskName}") == 0;
+
+        static int Run(string args)
+        {
+            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args) { CreateNoWindow = true, UseShellExecute = false });
+            return p != null && p.WaitForExit(5000) ? p.ExitCode : -1;
+        }
     }
 }

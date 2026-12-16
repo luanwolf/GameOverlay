@@ -90,6 +90,7 @@ namespace GameOverlay
             if (FindName("Pos" + draft.Position) is RadioButton p) p.IsChecked = true;
             if (FindName("Theme" + draft.Theme) is RadioButton t) t.IsChecked = true;
             recording = false;
+            savedTimer.Stop();
             ShowHotkey();
             ApplyTheme(draft.Theme);
             UpdateStatus();
@@ -118,19 +119,25 @@ namespace GameOverlay
         // Gravação do atalho: clique no botão e aperte a combinação
         bool recording;
 
-        void ShowHotkey(string message = null)
+        void ShowHotkey(string message = null, bool error = false)
         {
             bool has = !string.IsNullOrEmpty(draft?.Hotkey);
             HotkeyBox.SetResourceReference(BorderBrushProperty, recording ? "Accent" : "CtrlStroke");
             HotkeyBox.BorderThickness = new Thickness(recording ? 2 : 1);
             HotkeyClearButton.Visibility = has && !recording ? Visibility.Visible : Visibility.Hidden;
-            if (recording || !has)
+            if (message != null || recording || !has)
             {
-                var hint = new TextBlock { Text = message ?? (recording ? "Aperte a combinação..." : "Sem atalho"), Margin = new Thickness(6, 0, 0, 0) };
-                hint.SetResourceReference(TextBlock.ForegroundProperty, recording && message == null ? "Accent" : "TextSec");
+                var hint = new TextBlock { Margin = new Thickness(6, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+                if (message != null && !recording) // aviso depois de salvar: ícone + texto
+                    hint.Inlines.Add(new System.Windows.Documents.Run(error ? "\uE7BA  " : "\uE73E  ") { FontFamily = (FontFamily)FindResource("Icons"), FontSize = 12 });
+                hint.Inlines.Add(message ?? (recording ? "Aperte a combinação..." : "Sem atalho"));
+                if (error) hint.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0x4A, 0x3C));
+                else hint.SetResourceReference(TextBlock.ForegroundProperty, message != null || recording ? "Accent" : "TextSec");
+                System.Windows.Automation.AutomationProperties.SetName(HotkeyBox, "Atalho: " + (message ?? draft?.Hotkey));
                 HotkeyBox.Content = hint;
                 return;
             }
+            System.Windows.Automation.AutomationProperties.SetName(HotkeyBox, "Atalho");
             // uma "tecla" para cada parte: Ctrl, Alt, O
             var keys = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var part in draft.Hotkey.Split('+'))
@@ -155,7 +162,25 @@ namespace GameOverlay
             ShowHotkey();
         }
 
-        void HotkeyClear(object sender, RoutedEventArgs e) { StopRecording(); draft.Hotkey = ""; ShowHotkey(); UpdateStatus(); }
+        void HotkeyClear(object sender, RoutedEventArgs e) { StopRecording(); draft.Hotkey = ""; SaveHotkey(); }
+
+        readonly System.Windows.Threading.DispatcherTimer savedTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+
+        /// <summary>Grava o atalho na hora e avisa dentro do próprio campo: "Salvo", ou em vermelho se outro programa já usa.</summary>
+        void SaveHotkey()
+        {
+            string wanted = draft.Hotkey;
+            bool ok = App.SaveHotkey(wanted);
+            if (!ok) draft.Hotkey = App.S.Hotkey; // volta para o que continua valendo
+            ShowHotkey(ok ? (string.IsNullOrEmpty(wanted) ? "Atalho removido" : "Salvo") : $"{wanted} já é usado", error: !ok);
+            savedTimer.Stop();
+            savedTimer.Tick -= HideSaved; savedTimer.Tick += HideSaved;
+            savedTimer.Interval = TimeSpan.FromSeconds(ok ? 2 : 4);
+            savedTimer.Start();
+            UpdateStatus();
+        }
+
+        void HideSaved(object sender, EventArgs e) { savedTimer.Stop(); if (!recording) ShowHotkey(); }
 
         void StopRecording()
         {
@@ -175,10 +200,10 @@ namespace GameOverlay
                 or System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift
                 or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin) return; // espera a tecla principal
             var text = GlobalHotkey.FromKeys(key, System.Windows.Input.Keyboard.Modifiers);
-            if (text == null) { ShowHotkey("Use Ctrl, Alt, Shift ou Win junto"); return; }
+            if (text == null) { ShowHotkey("Use Ctrl, Alt, Shift ou Win junto", error: true); return; }
             draft.Hotkey = text;
             StopRecording();
-            UpdateStatus();
+            SaveHotkey();
         }
 
         protected override void OnSourceInitialized(EventArgs e)

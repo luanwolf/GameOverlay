@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -29,6 +31,16 @@ namespace GameOverlay
 
         /// <summary>Applies the edited copy from the settings window, saves it and redraws immediately.</summary>
         /// <returns>false se o atalho não pôde ser registrado (outro programa já usa)</returns>
+        /// <summary>O atalho vale e fica salvo na hora em que é gravado, sem esperar o Aplicar.</summary>
+        /// <returns>false se outro programa já usa a combinação; aí o atalho anterior continua valendo</returns>
+        public static bool SaveHotkey(string hotkey)
+        {
+            if (!GlobalHotkey.Set(hotkey)) { GlobalHotkey.Set(S.Hotkey); return false; }
+            S.Hotkey = hotkey;
+            try { S.Save(); } catch (Exception ex) { Log("save", ex); }
+            return true;
+        }
+
         public static bool Apply(Settings draft)
         {
             bool autostartChanged = draft.StartWithWindows != S.StartWithWindows;
@@ -52,14 +64,47 @@ namespace GameOverlay
             Wake();
         }
 
+        const string ShowEventName = "GameOverlay.ShowSettings";
+
+        /// <summary>
+        /// Evento que pede à instância aberta para mostrar as configurações. Ela roda como administrador; a permissão
+        /// explícita deixa uma cópia aberta sem administrador (pela chave Run ou duplo clique) avisar que está ali.
+        /// </summary>
+        static EventWaitHandle ShowEvent()
+        {
+            var sec = new EventWaitHandleSecurity();
+            sec.AddAccessRule(new EventWaitHandleAccessRule(new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
+                EventWaitHandleRights.Synchronize | EventWaitHandleRights.Modify, AccessControlType.Allow));
+            sec.AddAccessRule(new EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User, EventWaitHandleRights.FullControl, AccessControlType.Allow));
+            return EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, ShowEventName, out _, sec);
+        }
+
+        static bool IsAdmin() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+
         protected override void OnStartup(StartupEventArgs e)
         {
+            // Aberto sem administrador: se já tem um rodando, só avisa ele. No início com o Windows sobe pela tarefa (sem UAC);
+            // fora isso pede administrador. --limited roda assim mesmo, sem temperatura da CPU nem QPS.
+            if (!IsAdmin() && !e.Args.Contains("--limited"))
+            {
+                if (EventWaitHandleAcl.TryOpenExisting(ShowEventName, EventWaitHandleRights.Modify, out var running))
+                {
+                    if (e.Args.Contains("--uninstall")) MessageBox.Show("Feche o GameOverlay antes (Sair, no ícone perto do relógio) e tente de novo.", "GameOverlay");
+                    else if (!e.Args.Contains("--tray")) running.Set();
+                    running.Dispose(); Shutdown(); return;
+                }
+                if (!(e.Args.Contains("--tray") && Autostart.RunTask()))
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, string.Join(" ", e.Args)) { UseShellExecute = true, Verb = "runas" }); }
+                    catch (System.ComponentModel.Win32Exception) { } // UAC cancelado
+                Shutdown(); return;
+            }
+
             mutex = new Mutex(true, "GameOverlay.SingleInstance", out bool first);
             // a versão nova abre enquanto a antiga ainda está fechando
             if (!first && e.Args.Contains("--updated"))
                 try { first = mutex.WaitOne(15000); } catch (AbandonedMutexException) { first = true; }
             bool uninstall = e.Args.Contains("--uninstall");
-            using var showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, "GameOverlay.ShowSettings", out _);
+            using var showEvt = ShowEvent();
             if (!first)
             {
                 if (!uninstall) showEvt.Set(); // abrir o app de novo mostra as configurações do que já está rodando
@@ -95,7 +140,7 @@ namespace GameOverlay
             tray = new WinForms.NotifyIcon { Icon = TrayIcon(), Text = "GameOverlay", Visible = true, ContextMenuStrip = menu };
             tray.DoubleClick += (_, _) => ShowSettings();
 
-            var showWait = new EventWaitHandle(false, EventResetMode.AutoReset, "GameOverlay.ShowSettings");
+            var showWait = ShowEvent();
             ThreadPool.RegisterWaitForSingleObject(showWait, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, -1, false);
             GlobalHotkey.Pressed += ToggleForced;
             if (!GlobalHotkey.Set(S.Hotkey)) Log("atalho", new Exception($"não deu para registrar {S.Hotkey}"));

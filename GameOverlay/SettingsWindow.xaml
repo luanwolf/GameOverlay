@@ -255,7 +255,7 @@
             <Setter Property="Background" Value="{DynamicResource Ctrl}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CtrlStroke}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="MinWidth" Value="200"/>
+            <Setter Property="Width" Value="230"/>
             <Setter Property="Height" Value="36"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
