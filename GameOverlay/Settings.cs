@@ -40,6 +40,7 @@ namespace GameOverlay
         public bool OnlyInGames { get; set; } = true;
         public bool AutoDetectGames { get; set; } = true;
         public int IntervalMs { get; set; } = 1000;
+        public string Hotkey { get; set; } = "Ctrl+Alt+O"; // mostra ou esconde o overlay na marra; vazio = sem atalho
         public bool StartWithWindows { get; set; } = false;
         public bool StartMinimized { get; set; } = true;
         public bool CloseToTray { get; set; } = true;

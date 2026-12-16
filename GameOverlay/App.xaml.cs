@@ -28,12 +28,27 @@ namespace GameOverlay
         public static void Wake() { if (wake.CurrentCount == 0) try { wake.Release(); } catch (SemaphoreFullException) { } }
 
         /// <summary>Applies the edited copy from the settings window, saves it and redraws immediately.</summary>
-        public static void Apply(Settings draft)
+        /// <returns>false se o atalho não pôde ser registrado (outro programa já usa)</returns>
+        public static bool Apply(Settings draft)
         {
             bool autostartChanged = draft.StartWithWindows != S.StartWithWindows;
             S = draft.Clone();
             try { S.Save(); } catch (Exception ex) { Log("save", ex); }
             if (autostartChanged) Autostart.Set(S.StartWithWindows);
+            bool hotkeyOk = GlobalHotkey.Set(S.Hotkey);
+            Wake();
+            return hotkeyOk;
+        }
+
+        // pelo atalho: -1 = automático, 0 = escondido na marra, 1 = mostrando na marra
+        static volatile int forced = -1;
+        static volatile bool autoShow;
+
+        /// <summary>Inverte o que está na tela agora. Se isso coincide com o automático, volta a ser automático.</summary>
+        void ToggleForced()
+        {
+            bool show = !overlay.IsVisible;
+            forced = show == autoShow ? -1 : show ? 1 : 0;
             Wake();
         }
 
@@ -44,9 +59,11 @@ namespace GameOverlay
             if (!first && e.Args.Contains("--updated"))
                 try { first = mutex.WaitOne(15000); } catch (AbandonedMutexException) { first = true; }
             bool uninstall = e.Args.Contains("--uninstall");
+            using var showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, "GameOverlay.ShowSettings", out _);
             if (!first)
             {
-                if (uninstall) MessageBox.Show("Feche o GameOverlay antes (Sair, no ícone perto do relógio) e tente de novo.", "GameOverlay");
+                if (!uninstall) showEvt.Set(); // abrir o app de novo mostra as configurações do que já está rodando
+                else MessageBox.Show("Feche o GameOverlay antes (Sair, no ícone perto do relógio) e tente de novo.", "GameOverlay");
                 Shutdown(); return;
             }
             if (uninstall)
@@ -68,7 +85,7 @@ namespace GameOverlay
             if (S.StartWithWindows) Autostart.Set(true); // refresh the path in case the exe moved
             overlay = new OverlayWindow();
 
-            toggleItem = new WinForms.ToolStripMenuItem("Mostrar overlay", null, (_, _) => { S.OverlayEnabled = toggleItem.Checked; Wake(); }) { CheckOnClick = true, Checked = S.OverlayEnabled };
+            toggleItem = new WinForms.ToolStripMenuItem("Mostrar overlay", null, (_, _) => { S.OverlayEnabled = toggleItem.Checked; forced = -1; Wake(); }) { CheckOnClick = true, Checked = S.OverlayEnabled };
             var menu = new WinForms.ContextMenuStrip();
             menu.Items.Add(toggleItem);
             menu.Items.Add("Configurações", null, (_, _) => ShowSettings());
@@ -77,6 +94,11 @@ namespace GameOverlay
             menu.Opening += (_, _) => toggleItem.Checked = S.OverlayEnabled;
             tray = new WinForms.NotifyIcon { Icon = TrayIcon(), Text = "GameOverlay", Visible = true, ContextMenuStrip = menu };
             tray.DoubleClick += (_, _) => ShowSettings();
+
+            var showWait = new EventWaitHandle(false, EventResetMode.AutoReset, "GameOverlay.ShowSettings");
+            ThreadPool.RegisterWaitForSingleObject(showWait, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, -1, false);
+            GlobalHotkey.Pressed += ToggleForced;
+            if (!GlobalHotkey.Set(S.Hotkey)) Log("atalho", new Exception($"não deu para registrar {S.Hotkey}"));
 
             if (e.Args.Contains("--welcome") || (!S.StartMinimized && !e.Args.Contains("--tray"))) ShowSettings();
             Task.Run(Loop);
@@ -106,7 +128,8 @@ namespace GameOverlay
                     bool covers = Native.CoversMonitor(fg, out var mon);
                     var (f, frames) = fps?.Get(pid) ?? (null, null);
                     bool game = GameDetector.IsGame(Native.ProcessPath(pid), covers, f > 0, s);
-                    bool show = s.OverlayEnabled && (!s.OnlyInGames || game);
+                    autoShow = s.OverlayEnabled && (!s.OnlyInGames || game);
+                    bool show = forced == -1 ? autoShow : forced == 1;
                     var snap = show ? sensors?.Read(s) ?? new Snapshot() : null; // hardware not polled while hidden
                     Dispatcher.Invoke(() => { if (show) overlay.Render(snap, f, frames, s, mon); else overlay.Hide(); });
                 }

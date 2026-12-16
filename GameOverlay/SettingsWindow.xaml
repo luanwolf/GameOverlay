@@ -657,6 +657,15 @@
                     <local:Card Icon="&#xE7B3;" Title="Mostrar overlay" Description="Também dá para ligar e desligar pelo ícone na bandeja">
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OverlayEnabled}"/>
                     </local:Card>
+                    <local:Card Icon="&#xE765;" Title="Atalho para mostrar ou esconder"
+                                Description="Funciona em qualquer lugar, até dentro do jogo. Apertar de novo volta ao automático">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="HotkeyBox" MinWidth="170" Click="HotkeyClick" ToolTip="Clique e aperte a combinação de teclas"
+                                    AutomationProperties.Name="Atalho"/>
+                            <Button Content="&#xE711;" FontFamily="{StaticResource Icons}" FontSize="11" Width="34" MinWidth="34" Margin="6,0,0,0"
+                                    Click="HotkeyClear" ToolTip="Sem atalho" AutomationProperties.Name="Remover atalho"/>
+                        </StackPanel>
+                    </local:Card>
                     <local:Card Icon="&#xE7FC;" Title="Só durante jogos" Description="Fora dos jogos o overlay fica escondido">
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OnlyInGames}"/>
                     </local:Card>

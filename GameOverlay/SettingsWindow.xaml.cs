@@ -50,7 +50,7 @@ namespace GameOverlay
             Version.Text = "versão " + typeof(App).Assembly.GetName().Version.ToString(3);
             IsVisibleChanged += (_, _) =>
             {
-                if (IsVisible) { Load(); previewTimer.Start(); } else previewTimer.Stop(); // no preview work while hidden
+                if (IsVisible) { Load(); previewTimer.Start(); } else { previewTimer.Stop(); StopRecording(); } // no preview work while hidden
             };
             StateChanged += (_, _) =>
             {
@@ -89,6 +89,8 @@ namespace GameOverlay
             DataContext = draft;
             if (FindName("Pos" + draft.Position) is RadioButton p) p.IsChecked = true;
             if (FindName("Theme" + draft.Theme) is RadioButton t) t.IsChecked = true;
+            recording = false;
+            ShowHotkey();
             ApplyTheme(draft.Theme);
             UpdateStatus();
             RefreshPreview();
@@ -105,7 +107,51 @@ namespace GameOverlay
         }
         void UpdateStatus() { UpdateStatus(false); RefreshPreview(); }
 
-        void ApplyClick(object sender, RoutedEventArgs e) { App.Apply(draft); UpdateStatus(true); }
+        void ApplyClick(object sender, RoutedEventArgs e)
+        {
+            StopRecording();
+            bool hotkeyOk = App.Apply(draft);
+            UpdateStatus(true);
+            if (!hotkeyOk) { StatusIcon.Text = "\uE7BA"; Status.Text = $"Outro programa já usa {draft.Hotkey}. Escolha outro atalho."; }
+        }
+
+        // Gravação do atalho: clique no botão e aperte a combinação
+        bool recording;
+
+        void ShowHotkey() => HotkeyBox.Content = recording ? "Aperte as teclas..." : string.IsNullOrEmpty(draft?.Hotkey) ? "Nenhum" : draft.Hotkey;
+
+        void HotkeyClick(object sender, RoutedEventArgs e)
+        {
+            recording = true;
+            GlobalHotkey.Set(""); // senão o atalho atual é engolido pelo Windows antes de chegar aqui
+            ShowHotkey();
+        }
+
+        void HotkeyClear(object sender, RoutedEventArgs e) { StopRecording(); draft.Hotkey = ""; ShowHotkey(); UpdateStatus(); }
+
+        void StopRecording()
+        {
+            if (!recording) return;
+            recording = false;
+            GlobalHotkey.Set(App.S.Hotkey);
+            ShowHotkey();
+        }
+
+        protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+        {
+            if (!recording) { base.OnPreviewKeyDown(e); return; }
+            e.Handled = true;
+            var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+            if (key == System.Windows.Input.Key.Escape) { StopRecording(); return; }
+            if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl or System.Windows.Input.Key.LeftAlt
+                or System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift
+                or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin) return; // espera a tecla principal
+            var text = GlobalHotkey.FromKeys(key, System.Windows.Input.Keyboard.Modifiers);
+            if (text == null) { HotkeyBox.Content = "Use Ctrl, Alt ou Shift junto"; return; }
+            draft.Hotkey = text;
+            StopRecording();
+            UpdateStatus();
+        }
 
         protected override void OnSourceInitialized(EventArgs e)
         {

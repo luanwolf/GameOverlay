@@ -10,7 +10,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>GameOverlay</AssemblyName>
     <RootNamespace>GameOverlay</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>GameOverlay</Product>
     <Description>Overlay de desempenho para jogos</Description>
