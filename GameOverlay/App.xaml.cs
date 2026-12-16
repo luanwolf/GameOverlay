@@ -1,0 +1,170 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Drawing = System.Drawing;
+using WinForms = System.Windows.Forms;
+
+namespace GameOverlay
+{
+    public partial class App : Application
+    {
+        public static Settings S;
+
+        Mutex mutex;
+        WinForms.NotifyIcon tray;
+        WinForms.ToolStripMenuItem toggleItem;
+        OverlayWindow overlay;
+        SettingsWindow settingsWin;
+        Sensors sensors;
+        FpsMonitor fps;
+        readonly CancellationTokenSource cts = new();
+        static readonly SemaphoreSlim wake = new(0, 1);
+
+        /// <summary>Makes the loop redraw now instead of waiting for the next tick.</summary>
+        public static void Wake() { if (wake.CurrentCount == 0) try { wake.Release(); } catch (SemaphoreFullException) { } }
+
+        /// <summary>Applies the edited copy from the settings window, saves it and redraws immediately.</summary>
+        public static void Apply(Settings draft)
+        {
+            bool autostartChanged = draft.StartWithWindows != S.StartWithWindows;
+            S = draft.Clone();
+            try { S.Save(); } catch (Exception ex) { Log("save", ex); }
+            if (autostartChanged) Autostart.Set(S.StartWithWindows);
+            Wake();
+        }
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            mutex = new Mutex(true, "GameOverlay.SingleInstance", out bool first);
+            // a versão nova abre enquanto a antiga ainda está fechando
+            if (!first && e.Args.Contains("--updated"))
+                try { first = mutex.WaitOne(15000); } catch (AbandonedMutexException) { first = true; }
+            bool uninstall = e.Args.Contains("--uninstall");
+            if (!first)
+            {
+                if (uninstall) MessageBox.Show("Feche o GameOverlay antes (Sair, no ícone perto do relógio) e tente de novo.", "GameOverlay");
+                Shutdown(); return;
+            }
+            if (uninstall)
+            {
+                if (MessageBox.Show("O GameOverlay vai ser removido do PC, junto com o atalho, o início com o Windows e as suas configurações.",
+                        "Remover o GameOverlay?", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                    Installer.Uninstall();
+                Shutdown(); return;
+            }
+            if (!Installer.IsInstalledCopy && Installer.CanInstall && Installer.Install())
+            {
+                mutex.ReleaseMutex(); // a cópia instalada precisa ser a primeira instância
+                Process.Start(Installer.Exe, "--welcome");
+                Shutdown(); return;
+            }
+            if (Installer.IsInstalledCopy) Installer.Register();
+
+            S = Settings.Load();
+            if (S.StartWithWindows) Autostart.Set(true); // refresh the path in case the exe moved
+            overlay = new OverlayWindow();
+
+            toggleItem = new WinForms.ToolStripMenuItem("Mostrar overlay", null, (_, _) => { S.OverlayEnabled = toggleItem.Checked; Wake(); }) { CheckOnClick = true, Checked = S.OverlayEnabled };
+            var menu = new WinForms.ContextMenuStrip();
+            menu.Items.Add(toggleItem);
+            menu.Items.Add("Configurações", null, (_, _) => ShowSettings());
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add("Sair", null, (_, _) => Quit());
+            menu.Opening += (_, _) => toggleItem.Checked = S.OverlayEnabled;
+            tray = new WinForms.NotifyIcon { Icon = TrayIcon(), Text = "GameOverlay", Visible = true, ContextMenuStrip = menu };
+            tray.DoubleClick += (_, _) => ShowSettings();
+
+            if (e.Args.Contains("--welcome") || (!S.StartMinimized && !e.Args.Contains("--tray"))) ShowSettings();
+            Task.Run(Loop);
+
+            if (Updater.CleanUp()) tray.ShowBalloonTip(5000, "GameOverlay atualizado", $"Agora na versão {Installer.Version}.", WinForms.ToolTipIcon.None);
+            if (Installer.IsInstalledCopy)
+            {
+                // procura versão nova 1 min depois de abrir e depois a cada 6 h
+                var updates = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+                updates.Tick += async (_, _) => { updates.Interval = TimeSpan.FromHours(6); await Update(); };
+                updates.Start();
+            }
+        }
+
+        async Task Loop()
+        {
+            try { sensors = new Sensors(); } catch (Exception ex) { Log("sensores", ex); }
+            try { fps = new FpsMonitor(); } catch (Exception ex) { Log("fps/etw", ex); }
+
+            while (!cts.IsCancellationRequested)
+            {
+                try
+                {
+                    var s = S;
+                    var fg = Native.GetForegroundWindow();
+                    Native.GetWindowThreadProcessId(fg, out int pid);
+                    bool covers = Native.CoversMonitor(fg, out var mon);
+                    var (f, frames) = fps?.Get(pid) ?? (null, null);
+                    bool game = GameDetector.IsGame(Native.ProcessPath(pid), covers, f > 0, s);
+                    bool show = s.OverlayEnabled && (!s.OnlyInGames || game);
+                    var snap = show ? sensors?.Read(s) ?? new Snapshot() : null; // hardware not polled while hidden
+                    Dispatcher.Invoke(() => { if (show) overlay.Render(snap, f, frames, s, mon); else overlay.Hide(); });
+                }
+                catch (Exception ex) when (!cts.IsCancellationRequested) { Log("loop", ex); }
+                try { await wake.WaitAsync(Math.Clamp(S.IntervalMs, 250, 5000), cts.Token); } catch (OperationCanceledException) { }
+            }
+        }
+
+        static Drawing.Icon TrayIcon()
+        {
+            using var ico = GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico")).Stream;
+            return new Drawing.Icon(ico, WinForms.SystemInformation.SmallIconSize);
+        }
+
+        public void ShowSettings()
+        {
+            settingsWin ??= new SettingsWindow();
+            settingsWin.Show();
+            if (settingsWin.WindowState == WindowState.Minimized) settingsWin.WindowState = WindowState.Normal;
+            settingsWin.Activate();
+        }
+
+        bool updating;
+
+        async Task Update()
+        {
+            if (updating) return;
+            updating = true;
+            try
+            {
+                var v = await Task.Run(Updater.Download);
+                if (v == null) return;
+                // não troca no meio do jogo nem com as configurações abertas
+                while (overlay.IsVisible || settingsWin?.IsVisible == true) await Task.Delay(30_000);
+                if (!Updater.Swap()) return;
+                Process.Start(Installer.Exe, "--tray --updated");
+                Quit();
+            }
+            catch (Exception ex) { Log("atualizar", ex); } // sem internet ou GitHub fora do ar: tenta de novo na próxima vez
+            finally { updating = false; }
+        }
+
+        public static bool Quitting;
+        public static void Quit() { Quitting = true; Current.Shutdown(); }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            cts.Cancel();
+            try { S?.Save(); } catch (Exception ex) { Log("save", ex); }
+            fps?.Dispose();      // stops the ETW session
+            sensors?.Dispose();  // unloads the hardware driver
+            if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            base.OnExit(e);
+        }
+
+        public static void Log(string where, Exception ex)
+        {
+            try { Directory.CreateDirectory(Settings.Dir); File.AppendAllText(Path.Combine(Settings.Dir, "error.log"), $"{DateTime.Now:s} [{where}] {ex}\n"); } catch { }
+        }
+    }
+}

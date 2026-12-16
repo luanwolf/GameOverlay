@@ -1,0 +1,737 @@
+<Window x:Class="GameOverlay.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:GameOverlay"
+        Title="GameOverlay" Width="920" Height="700" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True"
+        Icon="Assets/app.ico">
+    <!-- Sem a barra de título do Windows: o topo da janela continua arrastável e as bordas redimensionáveis -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="-1" UseAeroCaptionButtons="False" CornerRadius="0"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- Botões minimizar/fechar no estilo do Windows 11 -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource CtrlHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="Transparent" CornerRadius="0,8,0,0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#C42B1C"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#C83C31"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <!-- Títulos de grupo -->
+        <Style x:Key="Group" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="2,22,0,8"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        </Style>
+        <Style x:Key="Sec" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextSec}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- Linha de configuração (cartão) -->
+        <Style TargetType="local:Card">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="local:Card">
+                        <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource CardStroke}" BorderThickness="1"
+                                CornerRadius="6" Padding="16,12" MinHeight="68">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{TemplateBinding Icon}" FontFamily="{StaticResource Icons}" FontSize="18"
+                                           Margin="4,0,20,0" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{TemplateBinding Title}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="Desc" Text="{TemplateBinding Description}" Style="{StaticResource Sec}" Margin="0,1,0,0"/>
+                                </StackPanel>
+                                <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Description" Value="{x:Null}">
+                                <Setter TargetName="Desc" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Interruptor estilo Windows 11 -->
+        <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <TextBlock x:Name="State" Text="Desativado" MinWidth="72" TextAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                            <Border x:Name="Track" Width="40" Height="20" CornerRadius="10" BorderThickness="1"
+                                    BorderBrush="{DynamicResource Strong}" Background="{DynamicResource Ctrl}">
+                                <Ellipse x:Name="Knob" Width="12" Height="12" Margin="3,0,0,0" HorizontalAlignment="Left" Fill="{DynamicResource TextSec}"/>
+                            </Border>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Knob" Property="Width" Value="14"/>
+                                <Setter TargetName="Knob" Property="Height" Value="14"/>
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource CtrlHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="State" Property="Text" Value="Ativado"/>
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccent}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Slider -->
+        <Style x:Key="SliderFill" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                            <Border Height="4" CornerRadius="2" VerticalAlignment="Center" Background="{TemplateBinding Background}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Width" Value="220"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Height="24">
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderFill}" Background="{DynamicResource Strong}"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Grid Width="20" Height="20">
+                                                    <Ellipse Fill="{DynamicResource ThumbBg}" Stroke="{DynamicResource CardStroke}"/>
+                                                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource Accent}"/>
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Dot" Property="Width" Value="12"/>
+                                                        <Setter TargetName="Dot" Property="Height" Value="12"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="Dot" Property="Width" Value="8"/>
+                                                        <Setter TargetName="Dot" Property="Height" Value="8"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Barra de rolagem fina -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="MinWidth" Value="6"/>
+            <Setter Property="Margin" Value="0,4,4,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border CornerRadius="3" Background="{DynamicResource Strong}" Opacity="0.6"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Botões -->
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Background" Value="{DynamicResource Ctrl}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CtrlStroke}"/>
+            <Setter Property="Padding" Value="20,6"/>
+            <Setter Property="MinWidth" Value="110"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Swatch" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Strong}"/>
+            <Setter Property="ToolTip" Value="Escolher cor"/>
+        </Style>
+
+        <!-- Controle segmentado (tema) -->
+        <Style x:Key="Segment" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" Background="Transparent" CornerRadius="4" Padding="14,5" Margin="2">
+                            <ContentPresenter HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource CtrlHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Caixa de seleção estilo Windows 11 -->
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Grid Margin="0,1">
+                            <Border x:Name="B" CornerRadius="4" Padding="12,7" Background="Transparent">
+                                <ContentPresenter/>
+                            </Border>
+                            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Accent}" Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource NavHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource NavSel}"/>
+                                <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="MinWidth" Value="230"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="B" Background="{DynamicResource Ctrl}" BorderBrush="{DynamicResource CtrlStroke}" BorderThickness="1" CornerRadius="4">
+                                            <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="11" Margin="0,0,12,0"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextSec}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="B" Property="Background" Value="{DynamicResource CtrlHover}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False" Margin="12,0,36,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                              Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
+                                   Focusable="False" PopupAnimation="Fade">
+                                <Border Background="{DynamicResource Flyout}" BorderBrush="{DynamicResource CtrlStroke}" BorderThickness="1"
+                                        CornerRadius="8" Padding="4" Margin="0,4,8,8"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.25"/>
+                                    </Border.Effect>
+                                    <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Pontos do seletor de posição -->
+        <Style x:Key="Spot" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" Width="34" Height="10" CornerRadius="3" Background="{DynamicResource Ctrl}"
+                                BorderBrush="{DynamicResource Strong}" BorderThickness="1"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource Ctrl}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource CtrlStroke}"
+                                BorderThickness="1,1,1,1" CornerRadius="4">
+                            <Grid>
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="8,6"/>
+                                <Border x:Name="Line" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
+                                        Background="{DynamicResource Strong}" Opacity="0.5"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Line" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Line" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Navegação lateral -->
+        <Style TargetType="TabControl">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="250"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="8,6,8,0">
+                                <StackPanel Orientation="Horizontal" Margin="14,8,0,22">
+                                    <Image Source="Assets/icon.png" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock Text="GameOverlay" FontWeight="SemiBold" FontSize="15" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel IsItemsHost="True"/>
+                            </StackPanel>
+                            <Grid Grid.Column="1">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="SemiBold" Margin="34,14,34,6"/>
+                                <!-- Prévia ao vivo: o overlay com as opções desta janela, sobre uma "tela de jogo" -->
+                                <Border Grid.Row="1" Margin="34,4,34,14" MinHeight="64" MaxHeight="150" CornerRadius="8" ClipToBounds="True"
+                                        ToolTip="Prévia do overlay" AutomationProperties.Name="Prévia do overlay"
+                                        BorderBrush="{DynamicResource CardStroke}" BorderThickness="1">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#3E6A8A" Offset="0"/>
+                                            <GradientStop Color="#2A3F5A" Offset="0.45"/>
+                                            <GradientStop Color="#4B3A5E" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid>
+                                        <Viewbox x:Name="PreviewBox" StretchDirection="DownOnly" Margin="8">
+                                            <local:OverlayView x:Name="Preview"/>
+                                        </Viewbox>
+                                    </Grid>
+                                </Border>
+                                <ScrollViewer x:Name="PageScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="34,0,34,28"/>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <!-- Jogos: a página cabe na janela e só as caixas de texto rolam -->
+                            <Trigger Property="SelectedIndex" Value="3">
+                                <Setter TargetName="PageScroll" Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Grid Height="38" Margin="0,1" Background="Transparent">
+                            <Border x:Name="Bg" CornerRadius="4"/>
+                            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Accent}" Visibility="Collapsed"/>
+                            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource Icons}"
+                                           FontSize="16" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource NavHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource NavSel}"/>
+                                <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TabControl x:Name="Tabs">
+            <!-- ============ MÉTRICAS ============ -->
+            <TabItem Header="Métricas" Tag="&#xE9D9;">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Group}" Text="Desempenho do jogo" Margin="2,6,0,8"/>
+                    <local:Card Icon="&#xEC4A;" Title="QPS" Description="Quadros por segundo do jogo aberto na frente">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowFps}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE916;" Title="Tempo de quadro" Description="Quanto cada quadro leva para ficar pronto, em milissegundos">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowFrameTime}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE9D2;" Title="Gráfico do tempo de quadro" Description="Fica ao lado do tempo de quadro. Cada ponto é um quadro do último segundo, e os picos são as engasgadas.">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowGraph}"/>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Processador e placa de vídeo"/>
+                    <local:Card Icon="&#xE950;" Title="Uso da CPU">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowCpu}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE9D2;" Title="Gráfico de uso da CPU" Description="Fica ao lado do uso da CPU e mostra os últimos 40 registros">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowCpuGraph}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE9CA;" Title="Temperatura da CPU">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowCpuTemp}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE7F4;" Title="Uso da GPU">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowGpu}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE9D2;" Title="Gráfico de uso da GPU" Description="Fica ao lado do uso da GPU e mostra os últimos 40 registros">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowGpuGraph}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE9CA;" Title="Temperatura da GPU">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowGpuTemp}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE964;" Title="Memória de vídeo (VRAM)" Description="Quanto está em uso e quanto a placa tem no total">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowVram}"/>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Sistema"/>
+                    <local:Card Icon="&#xEDA2;" Title="Memória RAM" Description="Em uso e total">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowRam}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE83F;" Title="Bateria" Description="Só aparece em notebook">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowBattery}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE823;" Title="Relógio" Description="Bom para quando o jogo esconde a barra de tarefas">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowClock}"/>
+                    </local:Card>
+                </StackPanel>
+            </TabItem>
+
+            <!-- ============ APARÊNCIA ============ -->
+            <TabItem Header="Aparência" Tag="&#xE790;">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Group}" Text="Posição e layout" Margin="2,6,0,8"/>
+                    <local:Card Icon="&#xED35;" Title="Posição na tela" Description="Clique no ponto da tela onde o overlay deve ficar">
+                        <Border Width="168" Height="100" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource Strong}"
+                                Background="{DynamicResource Ctrl}">
+                            <Grid>
+                                <RadioButton x:Name="PosTopLeft" Tag="TopLeft" GroupName="Pos" Style="{StaticResource Spot}" HorizontalAlignment="Left" VerticalAlignment="Top" Checked="PositionChecked" ToolTip="Em cima, à esquerda" AutomationProperties.Name="Em cima, à esquerda"/>
+                                <RadioButton x:Name="PosTopCenter" Tag="TopCenter" GroupName="Pos" Style="{StaticResource Spot}" HorizontalAlignment="Center" VerticalAlignment="Top" Checked="PositionChecked" ToolTip="Em cima, no centro" AutomationProperties.Name="Em cima, no centro"/>
+                                <RadioButton x:Name="PosTopRight" Tag="TopRight" GroupName="Pos" Style="{StaticResource Spot}" HorizontalAlignment="Right" VerticalAlignment="Top" Checked="PositionChecked" ToolTip="Em cima, à direita" AutomationProperties.Name="Em cima, à direita"/>
+                                <RadioButton x:Name="PosBottomLeft" Tag="BottomLeft" GroupName="Pos" Style="{StaticResource Spot}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Checked="PositionChecked" ToolTip="Embaixo, à esquerda" AutomationProperties.Name="Embaixo, à esquerda"/>
+                                <RadioButton x:Name="PosBottomCenter" Tag="BottomCenter" GroupName="Pos" Style="{StaticResource Spot}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Checked="PositionChecked" ToolTip="Embaixo, no centro" AutomationProperties.Name="Embaixo, no centro"/>
+                                <RadioButton x:Name="PosBottomRight" Tag="BottomRight" GroupName="Pos" Style="{StaticResource Spot}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Checked="PositionChecked" ToolTip="Embaixo, à direita" AutomationProperties.Name="Embaixo, à direita"/>
+                            </Grid>
+                        </Border>
+                    </local:Card>
+                    <local:Card Icon="&#xE81E;" Title="Um item embaixo do outro" Description="Desativado, os itens ficam lado a lado, separados por |">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Vertical}"/>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Fonte"/>
+                    <local:Card Icon="&#xE8D2;" Title="Fonte do overlay"
+                                Description="Todas já vêm no Windows. Consolas, Cascadia e Lucida Console têm números da mesma largura, então o texto não fica pulando.">
+                        <ComboBox x:Name="FontBox" SelectedValuePath="Family" SelectedValue="{Binding FontFamily}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="15"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Tamanho e transparência"/>
+                    <local:Card Icon="&#xE9E9;" Title="Tamanho do texto">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding FontSize, StringFormat={}{0:0} px}" MinWidth="52" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,14,0"/>
+                            <Slider Minimum="9" Maximum="32" TickFrequency="1" Value="{Binding FontSize}"/>
+                        </StackPanel>
+                    </local:Card>
+                    <local:Card Icon="&#xE7B3;" Title="Opacidade do overlay" Description="Vale para o texto e o fundo juntos. Em 0% ele some.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Opacity, StringFormat={}{0:P0}}" MinWidth="52" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,14,0"/>
+                            <Slider Minimum="0" Maximum="1" TickFrequency="0.01" Value="{Binding Opacity}"/>
+                        </StackPanel>
+                    </local:Card>
+                    <local:Card Icon="&#xF16B;" Title="Opacidade do fundo" Description="Só a caixa atrás do texto. Em 0% fica só o texto.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding BackgroundOpacity, StringFormat={}{0:P0}}" MinWidth="52" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,14,0"/>
+                            <Slider Minimum="0" Maximum="1" TickFrequency="0.01" Value="{Binding BackgroundOpacity}"/>
+                        </StackPanel>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Cores do overlay"/>
+                    <local:Card Icon="&#xE790;" Title="Rótulos" Description="QPS, CPU, GPU… e também o gráfico e o separador">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding LabelColor}" Style="{StaticResource Sec}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button Style="{StaticResource Swatch}" Tag="LabelColor" Background="{Binding LabelColor}" Click="PickColor"/>
+                        </StackPanel>
+                    </local:Card>
+                    <local:Card Icon="&#xE790;" Title="Valores">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding ValueColor}" Style="{StaticResource Sec}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button Style="{StaticResource Swatch}" Tag="ValueColor" Background="{Binding ValueColor}" Click="PickColor"/>
+                        </StackPanel>
+                    </local:Card>
+                    <local:Card Icon="&#xE790;" Title="Fundo">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding BackgroundColor}" Style="{StaticResource Sec}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button Style="{StaticResource Swatch}" Tag="BackgroundColor" Background="{Binding BackgroundColor}" Click="PickColor"/>
+                        </StackPanel>
+                    </local:Card>
+                    <local:Card Icon="&#xE790;" Title="Alerta" Description="Temperatura a partir de 85 °C e bateria abaixo de 20%">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding WarnColor}" Style="{StaticResource Sec}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button Style="{StaticResource Swatch}" Tag="WarnColor" Background="{Binding WarnColor}" Click="PickColor"/>
+                        </StackPanel>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Esta janela"/>
+                    <local:Card Icon="&#xE771;" Title="Tema" Description="Muda só a janela de configurações, não o overlay">
+                        <Border CornerRadius="6" Background="{DynamicResource Ctrl}" BorderBrush="{DynamicResource CtrlStroke}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ThemeSystem" Tag="System" GroupName="Theme" Style="{StaticResource Segment}" Content="Sistema" Checked="ThemeChecked"/>
+                                <RadioButton x:Name="ThemeLight" Tag="Light" GroupName="Theme" Style="{StaticResource Segment}" Content="Claro" Checked="ThemeChecked"/>
+                                <RadioButton x:Name="ThemeDark" Tag="Dark" GroupName="Theme" Style="{StaticResource Segment}" Content="Escuro" Checked="ThemeChecked"/>
+                            </StackPanel>
+                        </Border>
+                    </local:Card>
+                </StackPanel>
+            </TabItem>
+
+            <!-- ============ COMPORTAMENTO ============ -->
+            <TabItem Header="Comportamento" Tag="&#xE713;">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Group}" Text="Quando mostrar" Margin="2,6,0,8"/>
+                    <local:Card Icon="&#xE7B3;" Title="Mostrar overlay" Description="Também dá para ligar e desligar pelo ícone na bandeja">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OverlayEnabled}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE7FC;" Title="Só durante jogos" Description="Fora dos jogos o overlay fica escondido">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OnlyInGames}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xEA80;" Title="Reconhecer jogos sozinho"
+                                Description="Pega jogos da Steam, Epic, GOG, Xbox, Riot, Ubisoft, EA e Battle.net, e qualquer programa em tela cheia que esteja desenhando quadros">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoDetectGames}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE81C;" Title="Atualizar os números a cada" Description="Intervalos menores mostram mudanças mais rápido e gastam um pouco mais">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding IntervalMs, StringFormat={}{0} ms}" MinWidth="64" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,14,0"/>
+                            <Slider Minimum="250" Maximum="5000" TickFrequency="250" Value="{Binding IntervalMs}"/>
+                        </StackPanel>
+                    </local:Card>
+
+                    <TextBlock Style="{StaticResource Group}" Text="Inicialização e bandeja"/>
+                    <local:Card Icon="&#xE7E8;" Title="Iniciar com o Windows" Description="Abre na bandeja quando você entra no Windows, sem pedir permissão de administrador">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE7F8;" Title="Abrir minimizado" Description="Vai direto para a bandeja, sem mostrar esta janela">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartMinimized}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE8A0;" Title="Fechar para a bandeja" Description="O X esconde a janela e o app continua rodando. Para sair, use o ícone na bandeja.">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CloseToTray}"/>
+                    </local:Card>
+                    <local:Card Icon="&#xE921;" Title="Minimizar para a bandeja" Description="Minimizar esconde a janela em vez de deixá-la na barra de tarefas">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MinimizeToTray}"/>
+                    </local:Card>
+                </StackPanel>
+            </TabItem>
+
+            <!-- ============ JOGOS ============ -->
+            <TabItem Header="Jogos" Tag="&#xE7FC;">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="2*" MinHeight="60"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="3*" MinHeight="60"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Group}" Text="Sempre tratar como jogo" Margin="2,6,0,4"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource Sec}" Margin="2,0,0,8"
+                               Text="Um por linha: o nome do executável (jogo.exe) ou um pedaço do caminho (D:\Jogos\). Útil quando o app não reconhece um jogo."/>
+                    <TextBox Grid.Row="2" Text="{Binding GameList, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+
+                    <TextBlock Grid.Row="3" Style="{StaticResource Group}" Text="Nunca tratar como jogo" Margin="2,22,0,4"/>
+                    <TextBlock Grid.Row="4" Style="{StaticResource Sec}" Margin="2,0,0,8"
+                               Text="Navegadores e players de vídeo já vêm na lista. Assim o overlay não aparece quando você assiste algo em tela cheia."/>
+                    <TextBox Grid.Row="5" Text="{Binding ExcludeList, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- Minimizar e fechar -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1">
+            <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="MinimizeClick" ToolTip="Minimizar" AutomationProperties.Name="Minimizar"/>
+            <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="CloseClick" ToolTip="Fechar" AutomationProperties.Name="Fechar"/>
+        </StackPanel>
+
+        <!-- Rodapé -->
+        <Border Grid.Row="1" Background="{DynamicResource Footer}" BorderBrush="{DynamicResource CardStroke}" BorderThickness="0,1,0,0" Padding="24,14">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusIcon" FontFamily="{StaticResource Icons}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="Status" Style="{StaticResource Sec}" FontSize="13" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="Version" Style="{StaticResource Sec}" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                    <Button Content="Cancelar" Click="CancelClick" Margin="0,0,8,0" ToolTip="Descarta o que não foi aplicado e fecha"/>
+                    <Button Content="Aplicar" Style="{StaticResource AccentButton}" Click="ApplyClick" IsDefault="True"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
