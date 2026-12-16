@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -10,15 +10,15 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>GameOverlay</AssemblyName>
     <RootNamespace>GameOverlay</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>GameOverlay</Product>
     <Description>Overlay de desempenho para jogos</Description>
     <Company>Heyash Softwares</Company>
     <Authors>Heyash Softwares</Authors>
-    <Copyright>© 2026 Heyash Softwares. MIT</Copyright>
+    <Copyright>Â© 2026 Heyash Softwares. MIT</Copyright>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <!-- release: um exe só, que usa o .NET 8 Desktop Runtime do PC (o próprio exe oferece baixar se faltar) -->
+    <!-- release: um exe sÃ³, que usa o .NET 8 Desktop Runtime do PC (o prÃ³prio exe oferece baixar se faltar) -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
